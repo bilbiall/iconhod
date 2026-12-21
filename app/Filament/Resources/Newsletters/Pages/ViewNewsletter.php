@@ -7,6 +7,7 @@ use App\Filament\Resources\Newsletters\NewsletterResource;
 use App\Filament\Widgets\NewsletterStats;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Schema;
 
 class ViewNewsletter extends ViewRecord
 {
@@ -34,5 +35,16 @@ class ViewNewsletter extends ViewRecord
     public function hasInfolist(): bool
     {
         return false;
+    }
+
+    /** The resource form carries the live-preview panel, which only the create/edit pages support */
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([]);
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([$this->getRelationManagersContentComponent()]);
     }
 }
