@@ -518,6 +518,11 @@
         line-height: 0.82;
         color: var(--c-gold-text);
     }
+    .prose-dropcap > p:first-of-type::after {
+        content: '';
+        display: block;
+        clear: both;
+    }
 
     /* Guide: every H2 is a numbered step */
     .prose-steps {

@@ -13,18 +13,30 @@ use Illuminate\Support\Str;
 /** Starter-template gallery for blog posts, shared by the create and edit pages */
 trait PostTemplatesAction
 {
-    /** For the picker view */
+    /** For the picker view: name, description, layout, cover photo and what the template contains */
     public function getPostTemplates(): array
     {
         $layouts = PostTemplates::layouts();
+        $labels = ['text' => 'text', 'image' => 'photo', 'gallery' => 'gallery', 'before_after' => 'before & after', 'quote' => 'quote',
+            'facts' => 'key facts', 'callout' => 'tip box', 'video' => 'video', 'projects' => 'project cards', 'cta' => 'WhatsApp box', 'divider' => 'divider'];
 
-        return collect(PostTemplates::all())->map(fn (array $t, string $key) => [
-            'key' => $key,
-            'name' => $t['name'],
-            'description' => $t['description'],
-            'layout' => $t['layout'],
-            'layout_label' => $layouts[$t['layout']]['label'],
-        ])->values()->all();
+        return collect(PostTemplates::all())->map(function (array $t, string $key) use ($layouts, $labels) {
+            $types = collect($t['content'])->pluck('type');
+            $photos = collect($t['content'])->sum(fn ($b) => match ($b['type']) {
+                'image' => 1, 'before_after' => 2, 'gallery' => count($b['data']['images'] ?? []), default => 0,
+            });
+
+            return [
+                'key' => $key,
+                'name' => $t['name'],
+                'description' => $t['description'],
+                'layout' => $t['layout'],
+                'layout_label' => $layouts[$t['layout']]['label'],
+                'cover' => $t['cover'] ? img($t['cover'], 800) : null,
+                'summary' => trim($types->count().' blocks'.($photos ? ' · '.$photos.' '.\Illuminate\Support\Str::plural('photo', $photos) : '')),
+                'features' => $types->unique()->reject(fn ($ty) => $ty === 'text')->map(fn ($ty) => $labels[$ty] ?? $ty)->values()->all(),
+            ];
+        })->values()->all();
     }
 
     public function applyPostTemplate(string $key): void
@@ -41,12 +53,13 @@ trait PostTemplatesAction
             'title' => $title,
             'slug' => ($state['slug'] ?? '') ?: Str::slug(str_replace('[EDIT]', '', $title)),
             'excerpt' => ($state['excerpt'] ?? '') ?: $t['excerpt'],
-            'body' => $t['body'],
+            'cover_preset' => $t['cover'],
+            'content' => $t['content'],
         ]));
 
         Notification::make()->title('"'.$t['name'].'" template loaded')
-            ->body($t['body'] === '' ? null : 'Replace the text marked [EDIT]. You can change the page layout at any time.')
-            ->success()->send();
+            ->body('Replace the text marked [EDIT] and swap the photos for your own: remove a photo with its × and drop in a new one, or use the pencil to crop it. Add, move or delete blocks as you like.')
+            ->success()->persistent()->send();
     }
 
     protected function templatesAction(bool $replacing = false): Action
@@ -57,8 +70,8 @@ trait PostTemplatesAction
             ->color('gray')
             ->modalHeading('Choose a template')
             ->modalDescription($replacing
-                ? 'This replaces the article text with the template. The title, excerpt and photos stay.'
-                : 'Each one sets a page layout and gives you a structure to write into. You can change everything afterwards.')
+                ? 'This replaces the article blocks with the template. The title and excerpt stay.'
+                : 'Each one comes with photos and a ready layout. Change any text, photo or block afterwards.')
             ->modalWidth(Width::SevenExtraLarge)
             ->modalSubmitActionLabel('Use this template')
             ->schema([

@@ -18,11 +18,16 @@ class Post extends Model implements HasMedia
     protected $casts = [
         'is_published' => 'boolean',
         'published_at' => 'datetime',
+        'content' => 'array',
     ];
 
     protected static function booted(): void
     {
         static::saving(function (Post $p) {
+            // Block posts keep a plain HTML copy of their words in `body` (reading time, search, older code)
+            if (! empty($p->content)) {
+                $p->body = \App\Support\PostBlocks::text($p->content);
+            }
             $p->reading_time = max(1, (int) ceil(str_word_count(strip_tags((string) $p->body)) / 220));
             if ($p->is_published && ! $p->published_at) {
                 $p->published_at = now();
@@ -52,7 +57,7 @@ class Post extends Model implements HasMedia
      *
      * @return array{html:string, toc:array<int, array{id:string, text:string}>}
      */
-    public function bodyWithToc(): array
+    public function bodyWithToc(?string $html = null): array
     {
         $toc = [];
         $html = preg_replace_callback('~<h2\b([^>]*)>(.*?)</h2>~is', function (array $m) use (&$toc) {
@@ -73,7 +78,7 @@ class Post extends Model implements HasMedia
             }
 
             return '<h2'.$attrs.'>'.$m[2].'</h2>';
-        }, (string) $this->body);
+        }, $html ?? $this->renderedBody());
 
         return ['html' => $html, 'toc' => $toc];
     }
@@ -93,9 +98,18 @@ class Post extends Model implements HasMedia
         return $q->where('is_published', true)->where('published_at', '<=', now())->latest('published_at');
     }
 
+    /** The uploaded cover, or the template's demo photo until one is uploaded */
     public function getCoverAttribute()
     {
-        return $this->firstImage('cover');
+        return $this->firstImage('cover') ?? ($this->cover_preset ?: null);
+    }
+
+    /** The article as HTML: rendered blocks, or the older single rich-text body */
+    public function renderedBody(): string
+    {
+        return ! empty($this->content)
+            ? \App\Support\PostBlocks::render($this->content, $this->layout_key)
+            : (string) $this->body;
     }
 
     public function getAuthorNameAttribute(): string

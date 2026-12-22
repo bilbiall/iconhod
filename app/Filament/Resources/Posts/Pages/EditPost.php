@@ -16,6 +16,16 @@ class EditPost extends EditRecord
 
     protected static string $resource = PostResource::class;
 
+    /** Posts written before blocks existed open as one text block */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        if (empty($data['content']) && filled($data['body'] ?? null)) {
+            $data['content'] = [['type' => 'text', 'data' => ['heading' => '', 'content' => $data['body']]]];
+        }
+
+        return $data;
+    }
+
     protected function getHeaderActions(): array
     {
         return [

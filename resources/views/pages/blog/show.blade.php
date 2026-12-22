@@ -38,9 +38,9 @@
                     </div>
                 </header>
                 <div class="container-x max-w-3xl py-16 md:py-24">
-                    <div class="prose prose-lg prose-luxe prose-dropcap max-w-none">{!! $post->body !!}</div>
+                    <x-blog.body :post="$post" extra="prose-dropcap" />
                     <div class="mt-14 border-t border-line pt-8"><x-blog.share :post="$post" :vertical="false" /></div>
-                    <x-blog.cta />
+                    @if (empty($post->content))<x-blog.cta />@endif
                 </div>
                 @break
 
@@ -83,9 +83,9 @@
                         </div>
                     </aside>
                     <div class="lg:col-span-8 lg:col-start-5">
-                        <div class="prose prose-lg prose-luxe prose-steps max-w-none">{!! $body !!}</div>
+                        <x-blog.body :post="$post" :html="$body" extra="prose-steps" />
                         <div class="mt-14 border-t border-line pt-8 lg:hidden"><x-blog.share :post="$post" :vertical="false" /></div>
-                        <x-blog.cta />
+                        @if (empty($post->content))<x-blog.cta />@endif
                     </div>
                 </div>
                 @break
@@ -105,7 +105,7 @@
                     <div class="aspect-[16/8] overflow-hidden bg-bg-2" data-reveal><x-img :name="$post->cover" alt="" eager sizes="100vw" /></div>
                 </div>
                 <div class="container-x max-w-3xl py-16 md:py-24">
-                    <div class="prose prose-lg prose-luxe max-w-none">{!! $post->body !!}</div>
+                    <x-blog.body :post="$post" />
                 </div>
                 @if ($post->gallery->isNotEmpty())
                     <section class="border-t border-line bg-bg-2 py-20 md:py-24">
@@ -125,7 +125,7 @@
                 @endif
                 <div class="container-x max-w-3xl pb-20 md:pb-24">
                     <div class="mt-14 flex justify-center"><x-blog.share :post="$post" :vertical="false" /></div>
-                    <x-blog.cta />
+                    @if (empty($post->content))<x-blog.cta />@endif
                 </div>
                 @break
 
@@ -147,8 +147,8 @@
                         <div class="lg:sticky lg:top-32"><x-blog.share :post="$post" /></div>
                     </aside>
                     <div class="order-1 lg:order-2 lg:col-span-8">
-                        <div class="prose prose-lg prose-luxe max-w-none">{!! $post->body !!}</div>
-                        <x-blog.cta />
+                        <x-blog.body :post="$post" />
+                        @if (empty($post->content))<x-blog.cta />@endif
                     </div>
                 </div>
         @endswitch
