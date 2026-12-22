@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Posts\Pages\Concerns;
 
+use App\Support\PostPreview;
 use App\Support\PostTemplates;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ViewField;
@@ -10,9 +11,35 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
 
-/** Starter-template gallery for blog posts, shared by the create and edit pages */
+/** Starter-template gallery and live preview for blog posts, shared by the create and edit pages */
 trait PostTemplatesAction
 {
+    /** The blog page as it will look, from unsaved changes and fresh uploads */
+    public function getLivePreviewHtml(): string
+    {
+        try {
+            return PostPreview::render($this->form->getRawState(), $this->getRecord());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return '<p style="font-family:sans-serif;padding:24px;color:#b91c1c">Preview unavailable: '.e($e->getMessage()).'</p>';
+        }
+    }
+
+    /** Large preview of the current (unsaved) post */
+    protected function fullPreviewAction(): Action
+    {
+        return Action::make('fullPreview')
+            ->label('Preview')
+            ->icon(Heroicon::OutlinedEye)
+            ->color('gray')
+            ->modalHeading('Preview')
+            ->modalWidth(Width::SevenExtraLarge)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalContent(fn () => view('filament.blog.preview-frame', ['html' => $this->getLivePreviewHtml(), 'height' => '72vh', 'title' => 'Full preview']));
+    }
+
     /** For the picker view: name, description, layout, cover photo and what the template contains */
     public function getPostTemplates(): array
     {
@@ -58,8 +85,8 @@ trait PostTemplatesAction
         ]));
 
         Notification::make()->title('"'.$t['name'].'" template loaded')
-            ->body('Replace the text marked [EDIT] and swap the photos for your own: remove a photo with its × and drop in a new one, or use the pencil to crop it. Add, move or delete blocks as you like.')
-            ->success()->persistent()->send();
+            ->body('Replace the text marked [EDIT] and swap the photos for your own: remove a photo with its × and drop in a new one, or use the pencil to crop it. Add, move or delete blocks as you like. The preview updates as you go.')
+            ->success()->seconds(8)->send();
     }
 
     protected function templatesAction(bool $replacing = false): Action

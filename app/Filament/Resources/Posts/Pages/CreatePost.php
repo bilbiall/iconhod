@@ -12,11 +12,20 @@ class CreatePost extends CreateRecord
 
     protected static string $resource = PostResource::class;
 
-    /** Open the template gallery as soon as the page loads */
-    public $defaultAction = 'templates';
+    /**
+     * Open the template gallery with the page itself. Not through $defaultAction: that opens it in a second
+     * request, which races with the cover upload field's own request. When the upload's reply lands last, the
+     * page forgets the gallery is open and "Use this template" does nothing.
+     */
+    public function mount(): void
+    {
+        parent::mount();
+
+        $this->mountAction('templates');
+    }
 
     protected function getHeaderActions(): array
     {
-        return [$this->templatesAction()];
+        return [$this->templatesAction(), $this->fullPreviewAction()];
     }
 }

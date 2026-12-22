@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends(($preview ?? false) ? 'layouts.preview' : 'layouts.app')
 
 @section('seo')
     <x-seo :title="$post->meta_title" :description="$post->meta_description" :image="img($post->cover)" type="article" :schema="[

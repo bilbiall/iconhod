@@ -15,6 +15,9 @@ class Post extends Model implements HasMedia
 
     protected $guarded = [];
 
+    /** Set by the editor's live preview: the article already rendered from unsaved blocks */
+    public ?string $previewHtml = null;
+
     protected $casts = [
         'is_published' => 'boolean',
         'published_at' => 'datetime',
@@ -28,11 +31,17 @@ class Post extends Model implements HasMedia
             if (! empty($p->content)) {
                 $p->body = \App\Support\PostBlocks::text($p->content);
             }
-            $p->reading_time = max(1, (int) ceil(str_word_count(strip_tags((string) $p->body)) / 220));
+            $p->reading_time = self::readingTime($p->body);
             if ($p->is_published && ! $p->published_at) {
                 $p->published_at = now();
             }
         });
+    }
+
+    /** Minutes to read, at about 220 words a minute */
+    public static function readingTime(?string $html): int
+    {
+        return max(1, (int) ceil(str_word_count(strip_tags((string) $html)) / 220));
     }
 
     public function registerMediaCollections(): void
@@ -107,6 +116,10 @@ class Post extends Model implements HasMedia
     /** The article as HTML: rendered blocks, or the older single rich-text body */
     public function renderedBody(): string
     {
+        if ($this->previewHtml !== null) {
+            return $this->previewHtml;
+        }
+
         return ! empty($this->content)
             ? \App\Support\PostBlocks::render($this->content, $this->layout_key)
             : (string) $this->body;

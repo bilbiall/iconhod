@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Project;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /** Renders a blog post's builder blocks for the site, and extracts their words for reading time */
 class PostBlocks
@@ -54,11 +55,21 @@ class PostBlocks
         })->filter()->implode("\n");
     }
 
-    /** Public URL of a block photo (a stored path on the public disk, or a full URL) */
+    /** Public URL of a block photo (a stored path on the public disk, a full URL, or a fresh upload in the live preview) */
     public static function url(mixed $image): ?string
     {
         while (is_array($image)) {
             $image = collect($image)->first();
+        }
+        if (is_string($image) && TemporaryUploadedFile::canUnserialize($image)) {
+            $image = TemporaryUploadedFile::unserializeFromLivewireRequest($image);
+        }
+        if ($image instanceof TemporaryUploadedFile) {
+            try {
+                return $image->temporaryUrl();
+            } catch (\Throwable) {
+                return null;
+            }
         }
         if (! is_string($image) || $image === '') {
             return null;

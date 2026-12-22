@@ -28,6 +28,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
@@ -58,25 +59,38 @@ class PostResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
+        // Every field refreshes the live preview when you leave it
+        $text = fn (string $name) => TextInput::make($name)->live(onBlur: true);
+        $area = fn (string $name) => Textarea::make($name)->live(onBlur: true);
         $photo = fn (string $name) => FileUpload::make($name)
             ->image()->disk('public')->directory('blog')->visibility('public')
             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(10240)
             ->automaticallyResizeImagesToWidth('2000')->automaticallyResizeImagesMode('contain')
-            ->imageEditor();
+            ->imageEditor()
+            ->live();
 
-        return $schema->columns(3)->components([
-            Group::make()->columnSpan(['default' => 3, 'lg' => 2])->schema([
+        return $schema->columns(5)->components([
+            Group::make()->columnSpan(['default' => 5, 'xl' => 3])->schema([
                 Section::make()->schema([
                     TextInput::make('title')->required()->live(onBlur: true)
                         ->afterStateUpdated(fn (Set $set, ?string $state, $operation) => $operation === 'create' ? $set('slug', Str::slug((string) $state)) : null),
-                    TextInput::make('slug')->required()->unique(ignoreRecord: true),
-                    Textarea::make('excerpt')->rows(2)->maxLength(400)->helperText('Short summary for cards and search results.'),
+                    $text('slug')->required()->unique(ignoreRecord: true),
+                    $area('excerpt')->rows(2)->maxLength(400)->helperText('Short summary for cards and search results.'),
                     ToggleButtons::make('layout')->label('Page layout')->required()->default('classic')->inline()->live()
                         ->options(PostTemplates::layoutOptions())
                         ->icons(array_map(fn ($l) => $l['icon'], PostTemplates::layouts()))
                         ->helperText(fn (Get $get) => PostTemplates::layouts()[$get('layout') ?? 'classic']['description'] ?? null),
                 ]),
-                Builder::make('content')->label('Article')->required()
+                Section::make('Cover photo')->schema([
+                    View::make('filament.blog.cover-preset')
+                        ->visible(fn (Get $get) => blank($get('cover')) && filled($get('cover_preset'))),
+                    SpatieMediaLibraryFileUpload::make('cover')->label('Your own cover photo')->collection('cover')->image()->imageEditor()->live(),
+                    Select::make('cover_preset')->label('Or use a stock photo')->searchable()->allowHtml()->live()
+                        ->options(fn () => collect(PostTemplates::coverOptions())->map(fn ($label, $name) => '<span style="display:flex;align-items:center;gap:.6rem"><img src="'.e(img($name, 800)).'" alt="" loading="lazy" style="width:3.5rem;height:2.2rem;object-fit:cover;border-radius:.3rem">'.e($label).'</span>')->all())
+                        ->placeholder('None')
+                        ->helperText('Shown as the cover until you upload one above.'),
+                ]),
+                Builder::make('content')->label('Article')->required()->live()
                     ->addActionLabel('Add block')->addBetweenActionLabel('Insert block here')
                     ->collapsible()->cloneable()->reorderableWithButtons()->blockNumbers(false)->blockPickerColumns(3)
                     ->helperText('Build the article from blocks. Drag to reorder, use the arrows on each block, or insert a new block between two others.')
@@ -84,16 +98,16 @@ class PostResource extends Resource
                         Block::make('text')->label('Text')->icon(Heroicon::OutlinedBars3BottomLeft)
                             ->label(fn (?array $state) => filled($state['heading'] ?? null) ? 'Text · '.$state['heading'] : 'Text')
                             ->schema([
-                                TextInput::make('heading')->label('Section heading (optional)')
+                                $text('heading')->label('Section heading (optional)')
                                     ->helperText('In the Guide layout, each section heading becomes a numbered step.'),
-                                RichEditor::make('content')->hiddenLabel()->required()
+                                RichEditor::make('content')->live(onBlur: true)->hiddenLabel()->required()
                                     ->toolbarButtons([['bold', 'italic', 'underline', 'link'], ['h2', 'h3', 'blockquote'], ['bulletList', 'orderedList'], ['undo', 'redo']]),
                             ]),
                         Block::make('image')->label('Photo')->icon(Heroicon::OutlinedPhoto)->schema([
                             $photo('image')->required()->hiddenLabel(),
                             Grid::make(['default' => 1, 'md' => 3])->schema([
-                                TextInput::make('caption')->columnSpan(['md' => 2]),
-                                ToggleButtons::make('size')->label('Width')->inline()->default('column')
+                                $text('caption')->columnSpan(['md' => 2]),
+                                ToggleButtons::make('size')->live()->label('Width')->inline()->default('column')
                                     ->options(['column' => 'Text width', 'wide' => 'Wide'])
                                     ->helperText('Wide breaks out of the text in the Feature and Project story layouts.'),
                             ]),
@@ -102,8 +116,8 @@ class PostResource extends Resource
                             $photo('images')->multiple()->reorderable()->panelLayout('grid')->maxFiles(24)->required()->hiddenLabel()
                                 ->helperText('Drag to reorder. The photos open full screen when clicked.'),
                             Grid::make(['default' => 1, 'md' => 3])->schema([
-                                TextInput::make('caption')->columnSpan(['md' => 2]),
-                                ToggleButtons::make('style')->inline()->default('mosaic')
+                                $text('caption')->columnSpan(['md' => 2]),
+                                ToggleButtons::make('style')->live()->inline()->default('mosaic')
                                     ->options(['mosaic' => 'Mosaic', 'grid' => 'Even grid']),
                             ]),
                         ]),
@@ -111,59 +125,56 @@ class PostResource extends Resource
                             Grid::make(2)->schema([
                                 $photo('before')->required(),
                                 $photo('after')->required(),
-                                TextInput::make('before_label')->default('Before'),
-                                TextInput::make('after_label')->default('After'),
+                                $text('before_label')->default('Before'),
+                                $text('after_label')->default('After'),
                             ]),
-                            TextInput::make('caption')->helperText('Readers drag a handle across the photo to compare. Use two photos taken from the same spot.'),
+                            $text('caption')->helperText('Readers drag a handle across the photo to compare. Use two photos taken from the same spot.'),
                         ]),
                         Block::make('quote')->label('Quote')->icon(Heroicon::OutlinedChatBubbleBottomCenterText)->schema([
-                            Textarea::make('text')->required()->rows(2),
-                            TextInput::make('author'),
+                            $area('text')->required()->rows(2),
+                            $text('author'),
                         ]),
                         Block::make('facts')->label('Key facts')->icon(Heroicon::OutlinedListBullet)->schema([
-                            TextInput::make('heading')->default('At a glance'),
-                            Repeater::make('items')->hiddenLabel()->required()->defaultItems(3)->addActionLabel('Add fact')
-                                ->schema([TextInput::make('label')->required()->placeholder('e.g. Location'), TextInput::make('value')->required()->placeholder('e.g. Karen, Nairobi')])
+                            $text('heading')->default('At a glance'),
+                            Repeater::make('items')->live()->hiddenLabel()->required()->defaultItems(3)->addActionLabel('Add fact')
+                                ->schema([$text('label')->required()->placeholder('e.g. Location'), $text('value')->required()->placeholder('e.g. Karen, Nairobi')])
                                 ->columns(2)->reorderableWithButtons(),
                         ]),
                         Block::make('callout')->label('Tip box')->icon(Heroicon::OutlinedLightBulb)->schema([
                             Grid::make(['default' => 1, 'md' => 3])->schema([
-                                TextInput::make('title')->columnSpan(['md' => 2]),
-                                ToggleButtons::make('style')->inline()->default('tip')->options(['tip' => 'Tip (gold)', 'note' => 'Note (plain)']),
+                                $text('title')->columnSpan(['md' => 2]),
+                                ToggleButtons::make('style')->live()->inline()->default('tip')->options(['tip' => 'Tip (gold)', 'note' => 'Note (plain)']),
                             ]),
-                            Textarea::make('text')->required()->rows(2),
+                            $area('text')->required()->rows(2),
                         ]),
                         Block::make('video')->label('YouTube video')->icon(Heroicon::OutlinedPlayCircle)->schema([
-                            TextInput::make('url')->label('YouTube link')->required()->url()
+                            $text('url')->label('YouTube link')->required()->url()
                                 ->rule(fn () => fn ($attr, $value, $fail) => \App\Support\YouTube::id($value) ? null : $fail('Paste a YouTube video link.')),
-                            TextInput::make('caption')->label('Title'),
+                            $text('caption')->label('Title'),
                         ]),
                         Block::make('projects')->label('Project cards')->icon(Heroicon::OutlinedBuildingOffice2)->schema([
-                            TextInput::make('heading')->default('Recent work'),
-                            Select::make('project_ids')->label('Projects')->multiple()->required()->maxItems(4)
+                            $text('heading')->default('Recent work'),
+                            Select::make('project_ids')->live()->label('Projects')->multiple()->required()->maxItems(4)
                                 ->options(fn () => Project::published()->orderBy('sort_order')->pluck('title', 'id')),
                         ]),
                         Block::make('cta')->label('WhatsApp box')->icon(Heroicon::OutlinedSparkles)->schema([
-                            TextInput::make('heading')->required()->default('Planning a project like this?'),
-                            TextInput::make('text')->default('Send us your idea on WhatsApp and get honest advice and a free quotation.'),
-                            TextInput::make('label')->label('Button text')->default('Chat on WhatsApp'),
+                            $text('heading')->required()->default('Planning a project like this?'),
+                            $text('text')->default('Send us your idea on WhatsApp and get honest advice and a free quotation.'),
+                            $text('label')->label('Button text')->default('Chat on WhatsApp'),
                         ]),
                         Block::make('divider')->label('Gold divider')->icon(Heroicon::OutlinedMinus)->schema([]),
                     ]),
+                Section::make('Publishing')->columns(2)->schema([
+                    Select::make('post_category_id')->live()->relationship('category', 'name')->label('Category')
+                        ->createOptionForm([$text('name')->required()])->searchable()->preload(),
+                    Select::make('author_id')->live()->relationship('author', 'name')->default(fn () => auth()->id()),
+                    Toggle::make('is_published')->label('Published')->inline(false),
+                    DateTimePicker::make('published_at')->live(onBlur: true)->native(false)->helperText('A future date schedules the post.'),
+                    $text('meta_title')->columnSpanFull()->maxLength(70),
+                    $area('meta_description')->rows(2)->columnSpanFull()->maxLength(300),
+                ]),
             ]),
-            Section::make('Publishing')->columnSpan(['default' => 3, 'lg' => 1])->schema([
-                SpatieMediaLibraryFileUpload::make('cover')->collection('cover')->image()->imageEditor(),
-                Select::make('cover_preset')->label('Template photo')->options(PostTemplates::coverOptions())->searchable()
-                    ->placeholder('None')
-                    ->helperText('Shown as the cover until you upload one above.'),
-                Select::make('post_category_id')->relationship('category', 'name')->label('Category')
-                    ->createOptionForm([TextInput::make('name')->required()])->searchable()->preload(),
-                Select::make('author_id')->relationship('author', 'name')->default(fn () => auth()->id()),
-                Toggle::make('is_published')->label('Published'),
-                DateTimePicker::make('published_at')->native(false)->helperText('A future date schedules the post.'),
-                TextInput::make('meta_title')->maxLength(70),
-                Textarea::make('meta_description')->rows(2)->maxLength(300),
-            ]),
+            View::make('filament.blog.live-preview')->columnSpan(['default' => 5, 'xl' => 2]),
         ]);
     }
 

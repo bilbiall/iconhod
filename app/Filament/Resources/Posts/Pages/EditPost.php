@@ -30,6 +30,7 @@ class EditPost extends EditRecord
     {
         return [
             $this->templatesAction(replacing: true),
+            $this->fullPreviewAction(),
             Action::make('view')->label('View on site')->icon(Heroicon::OutlinedArrowTopRightOnSquare)->color('gray')
                 ->url(fn (Post $record) => route('blog.show', $record->slug))->openUrlInNewTab(),
             DeleteAction::make(),
