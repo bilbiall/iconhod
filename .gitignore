@@ -31,3 +31,4 @@ Thumbs.db
 
 # release bundles (contain .env)
 *.zip
+/storage/media-library/temp
