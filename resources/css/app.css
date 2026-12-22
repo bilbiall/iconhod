@@ -483,7 +483,12 @@
         transform: translateY(-100%);
     }
 
-    /* Rich text (blog / service bodies) --------------------------- */
+}
+
+/* Rich text (blog / service bodies) ------------------------------
+   In the utilities layer: the typography plugin sets its grey palette on .prose there,
+   and a components-layer rule loses to it whatever its specificity (dark text on dark). */
+@layer utilities {
     .prose.prose-luxe {
         --tw-prose-body: var(--c-muted);
         --tw-prose-headings: var(--c-fg);
@@ -501,6 +506,38 @@
     .prose-luxe :where(h2, h3):not(:where([class~='not-prose'] *)) {
         font-family: var(--font-display);
         letter-spacing: 0.01em;
+        scroll-margin-top: 7rem;
+    }
+
+    /* Feature story: large gold first letter */
+    .prose-dropcap > p:first-of-type::first-letter {
+        float: left;
+        margin: 0.08em 0.14em 0 0;
+        font-family: var(--font-display);
+        font-size: 4.4em;
+        line-height: 0.82;
+        color: var(--c-gold-text);
+    }
+
+    /* Guide: every H2 is a numbered step */
+    .prose-steps {
+        counter-reset: step;
+    }
+    .prose-steps h2 {
+        counter-increment: step;
+        padding-top: 1.6em;
+        border-top: 1px solid var(--c-line);
+    }
+    .prose-steps h2::before {
+        content: 'Step ' counter(step, decimal-leading-zero);
+        display: block;
+        margin-bottom: 0.7em;
+        font-family: var(--font-sans, inherit);
+        font-size: 0.42em;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--c-gold-text);
     }
     .prose-luxe :where(blockquote):not(:where([class~='not-prose'] *)) {
         font-family: var(--font-display);

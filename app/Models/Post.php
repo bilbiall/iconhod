@@ -34,6 +34,48 @@ class Post extends Model implements HasMedia
     {
         $this->addMediaCollection('cover')->singleFile();
         $this->addMediaCollection('content');
+        $this->addMediaCollection('gallery');
+    }
+
+    public function getGalleryAttribute()
+    {
+        return $this->images('gallery');
+    }
+
+    public function getLayoutKeyAttribute(): string
+    {
+        return array_key_exists((string) $this->layout, \App\Support\PostTemplates::layouts()) ? $this->layout : 'classic';
+    }
+
+    /**
+     * The body with an id on every H2, plus the list of those headings (for the Guide layout's contents).
+     *
+     * @return array{html:string, toc:array<int, array{id:string, text:string}>}
+     */
+    public function bodyWithToc(): array
+    {
+        $toc = [];
+        $html = preg_replace_callback('~<h2\b([^>]*)>(.*?)</h2>~is', function (array $m) use (&$toc) {
+            $text = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5));
+            if (preg_match('~\bid=["\']([^"\']+)["\']~i', $m[1], $idm)) {
+                $id = $idm[1];
+                $attrs = $m[1];
+            } else {
+                $base = \Illuminate\Support\Str::slug($text) ?: 'section';
+                $id = $base;
+                for ($i = 2; in_array($id, array_column($toc, 'id'), true); $i++) {
+                    $id = $base.'-'.$i;
+                }
+                $attrs = $m[1].' id="'.e($id).'"';
+            }
+            if ($text !== '') {
+                $toc[] = ['id' => $id, 'text' => $text];
+            }
+
+            return '<h2'.$attrs.'>'.$m[2].'</h2>';
+        }, (string) $this->body);
+
+        return ['html' => $html, 'toc' => $toc];
     }
 
     public function category(): BelongsTo

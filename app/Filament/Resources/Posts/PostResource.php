@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Posts;
 
 use App\Filament\Concerns\RestrictedByRole;
 use App\Models\Post;
+use App\Support\PostTemplates;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -14,9 +15,11 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -54,9 +57,21 @@ class PostResource extends Resource
                     ->afterStateUpdated(fn (Set $set, ?string $state, $operation) => $operation === 'create' ? $set('slug', Str::slug((string) $state)) : null),
                 TextInput::make('slug')->required()->unique(ignoreRecord: true),
                 Textarea::make('excerpt')->rows(2)->maxLength(400)->helperText('Short summary for cards and search results.'),
+                ToggleButtons::make('layout')->label('Page layout')->required()->default('classic')->inline()->live()
+                    ->options(PostTemplates::layoutOptions())
+                    ->icons(array_map(fn ($l) => $l['icon'], PostTemplates::layouts()))
+                    ->helperText(fn (Get $get) => PostTemplates::layouts()[$get('layout') ?? 'classic']['description'] ?? null),
                 RichEditor::make('body')->required()
-                    ->fileAttachmentsDisk('public')->fileAttachmentsDirectory('blog'),
+                    ->fileAttachmentsDisk('public')->fileAttachmentsDirectory('blog')
+                    ->helperText('Tip: use "Heading 2" for each section. In the Guide layout every Heading 2 becomes a numbered step in the contents list.'),
             ]),
+            Section::make('Gallery')->columnSpan(2)
+                ->description('Shown below the article in the Project story layout. The photos open full screen.')
+                ->visible(fn (Get $get) => $get('layout') === 'gallery')
+                ->schema([
+                    SpatieMediaLibraryFileUpload::make('gallery')->hiddenLabel()->collection('gallery')->multiple()->reorderable()->image()->maxFiles(30)
+                        ->panelLayout('grid')->helperText('Drag to reorder. The first photo shows large.'),
+                ]),
             Section::make('Publishing')->columnSpan(1)->schema([
                 SpatieMediaLibraryFileUpload::make('cover')->collection('cover')->image()->imageEditor(),
                 Select::make('post_category_id')->relationship('category', 'name')->label('Category')
@@ -77,6 +92,8 @@ class PostResource extends Resource
             ->columns([
                 SpatieMediaLibraryImageColumn::make('cover')->collection('cover')->conversion('thumb')->label(''),
                 TextColumn::make('title')->searchable()->weight('bold')->wrap()->description(fn (Post $r) => $r->reading_time.' min read'),
+                TextColumn::make('layout')->label('Layout')->badge()->color('gray')
+                    ->formatStateUsing(fn (?string $state) => PostTemplates::layoutOptions()[$state] ?? 'Classic'),
                 TextColumn::make('category.name')->badge(),
                 TextColumn::make('author.name'),
                 ToggleColumn::make('is_published')->label('Published'),
